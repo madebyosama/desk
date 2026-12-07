@@ -1,0 +1,2460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deskboard</title>
+    <link rel="icon" href="favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --desk: #c9d3ce;
+        --desk-dot: #b4c0ba;
+        --ink: #1f2b27;
+        --bar: #26332f;
+        --bar-text: #e9efec;
+        --bar-muted: #9fb0a9;
+        --paper: #ffffff;
+        --accent: #e0a526;
+        --danger: #c8553d;
+        --radius: 10px;
+        font-family:
+          "Figtree",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: var(--desk);
+        color: var(--ink);
+        overflow: hidden;
+      }
+
+      /* ---------- toolbar ---------- */
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 8px 14px;
+        background: var(--bar);
+        color: var(--bar-text);
+        border-bottom: 3px solid var(--accent);
+        z-index: 100000;
+        position: relative;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 17px;
+        letter-spacing: 0.2px;
+        margin-right: 6px;
+      }
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        flex: 1;
+      }
+      .spacer {
+        flex: 1;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      .btn {
+        background: transparent;
+        color: var(--bar-text);
+        border: 1px solid #47574f;
+        border-radius: 7px;
+        padding: 6px 12px;
+        font-size: 13.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .btn:hover {
+        background: #33443e;
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #2a2208;
+        font-weight: 600;
+      }
+      .btn.primary:hover {
+        background: #ecb537;
+      }
+      .btn[aria-pressed="true"] {
+        background: #f0d38a;
+        border-color: #f0d38a;
+        color: #2a2208;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* ---------- workspace ---------- */
+      #ws {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+        background-color: var(--desk);
+      }
+      #ws.grid {
+        background-image:
+          linear-gradient(var(--desk-dot) 1px, transparent 1px),
+          linear-gradient(90deg, var(--desk-dot) 1px, transparent 1px);
+        background-size: 20px 20px;
+      }
+      #ws.busy iframe {
+        pointer-events: none;
+      }
+      #ws.busy {
+        user-select: none;
+      }
+      #ws.empty::after {
+        content: "No panels yet. Use “Add site” to embed a page.";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 1;
+        padding: 8px 14px;
+        border-radius: 8px;
+        background: var(--desk);
+        color: #5b6d66;
+        font-size: 15px;
+        white-space: nowrap;
+      }
+
+      /* ---------- panels ---------- */
+      .panel {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        background: var(--paper);
+        border-radius: var(--radius);
+        overflow: visible;
+        box-shadow:
+          0 1px 2px rgba(20, 30, 26, 0.25),
+          0 6px 18px rgba(20, 30, 26, 0.18);
+      }
+      .panel.anim {
+        transition:
+          left 0.25s ease,
+          top 0.25s ease,
+          width 0.25s ease,
+          height 0.25s ease;
+      }
+      .panel.active {
+        box-shadow:
+          0 0 0 2px var(--accent),
+          0 10px 28px rgba(20, 30, 26, 0.28);
+      }
+      .tb {
+        height: 34px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 6px 0 10px;
+        background: var(--bar);
+        color: var(--bar-text);
+        border-radius: var(--radius) var(--radius) 0 0;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+      }
+      .tb:active {
+        cursor: grabbing;
+      }
+      .locked .tb,
+      .panel.max .tb {
+        cursor: default;
+      }
+      .grip {
+        color: var(--bar-muted);
+        letter-spacing: -2px;
+        font-size: 12px;
+        line-height: 1;
+      }
+      .locked .grip {
+        display: none;
+      }
+      .ttl {
+        flex: 1;
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .acts {
+        display: flex;
+        gap: 2px;
+      }
+      .ib {
+        width: 26px;
+        height: 26px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--bar-muted);
+      }
+      .ib:hover {
+        background: #3a4c45;
+        color: #fff;
+      }
+      .ib.x:hover {
+        background: var(--danger);
+      }
+      .ib[data-a="span"] {
+        display: none;
+      }
+      #ws.masonry .ib[data-a="span"] {
+        display: grid;
+      }
+      #ws.masonry-rows .ib[data-a="span"] svg {
+        transform: rotate(90deg);
+      }
+      .ib svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .body {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        background: #f3f5f4;
+        border-radius: 0 0 var(--radius) var(--radius);
+        overflow: hidden;
+      }
+      .body .loading {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: #7b8b85;
+        font-size: 13px;
+      }
+      .body iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+      }
+
+      .slot {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 16px;
+        text-align: center;
+      }
+      .slot p {
+        margin: 0;
+        font-size: 14px;
+        color: #5b6d66;
+      }
+      .slot .row {
+        display: flex;
+        gap: 6px;
+        width: min(100%, 360px);
+      }
+      .slot input {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 10px;
+        border: 1px solid #b8c5bf;
+        border-radius: 7px;
+        font: inherit;
+        font-size: 14px;
+      }
+      .slot .btn {
+        color: var(--ink);
+        border-color: #b8c5bf;
+      }
+      .slot .btn:hover {
+        background: #e4eae7;
+      }
+
+      /* swap by dropping one panel onto another */
+      .panel.swapping {
+        opacity: 0.5;
+      }
+      .panel.swap-target::after {
+        content: "Swap";
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        pointer-events: none;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--bar);
+        border: 2px dashed var(--accent);
+        border-radius: var(--radius);
+        background: rgba(224, 165, 38, 0.2);
+      }
+
+      /* layout slots you can drop panels into */
+      #zones {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        transition: background 0.15s;
+      }
+      #zones.active {
+        background: rgba(31, 43, 39, 0.35);
+      }
+      #zones.hide-idle:not(.active) {
+        visibility: hidden;
+      }
+      .zone {
+        position: absolute;
+        border: 2px dashed rgba(38, 51, 47, 0.3);
+        border-radius: var(--radius);
+      }
+      #zones.active .zone {
+        border-color: rgba(255, 255, 255, 0.75);
+        background: rgba(255, 255, 255, 0.08);
+      }
+      #zones.active .zone.hot {
+        border: 2px solid var(--accent);
+        background: rgba(224, 165, 38, 0.32);
+      }
+      .zone.hot::after {
+        content: attr(data-label);
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+        font-weight: 700;
+        color: #fff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      }
+
+      /* resize handles */
+      .h {
+        position: absolute;
+        z-index: 2;
+        touch-action: none;
+      }
+      .locked .h,
+      .panel.max .h {
+        display: none;
+      }
+      .h[data-d="n"] {
+        top: -4px;
+        left: 10px;
+        right: 10px;
+        height: 9px;
+        cursor: ns-resize;
+      }
+      .h[data-d="s"] {
+        bottom: -4px;
+        left: 10px;
+        right: 10px;
+        height: 9px;
+        cursor: ns-resize;
+      }
+      .h[data-d="e"] {
+        right: -4px;
+        top: 10px;
+        bottom: 10px;
+        width: 9px;
+        cursor: ew-resize;
+      }
+      .h[data-d="w"] {
+        left: -4px;
+        top: 10px;
+        bottom: 10px;
+        width: 9px;
+        cursor: ew-resize;
+      }
+      .h[data-d="ne"] {
+        top: -5px;
+        right: -5px;
+        width: 16px;
+        height: 16px;
+        cursor: nesw-resize;
+      }
+      .h[data-d="nw"] {
+        top: -5px;
+        left: -5px;
+        width: 16px;
+        height: 16px;
+        cursor: nwse-resize;
+      }
+      .h[data-d="se"] {
+        bottom: -5px;
+        right: -5px;
+        width: 18px;
+        height: 18px;
+        cursor: nwse-resize;
+      }
+      .h[data-d="sw"] {
+        bottom: -5px;
+        left: -5px;
+        width: 16px;
+        height: 16px;
+        cursor: nesw-resize;
+      }
+      .h[data-d="se"]::after {
+        content: "";
+        position: absolute;
+        right: 7px;
+        bottom: 7px;
+        width: 9px;
+        height: 9px;
+        border-right: 2px solid rgba(255, 255, 255, 0.85);
+        border-bottom: 2px solid rgba(38, 51, 47, 0.55);
+        opacity: 0;
+      }
+      .panel:hover .h[data-d="se"]::after {
+        opacity: 1;
+      }
+
+      /* popover menus (Layout, Options) */
+      .menu-wrap {
+        position: relative;
+      }
+      .menu {
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        z-index: 1;
+        width: min(380px, calc(100vw - 32px));
+        padding: 12px;
+        display: none;
+        max-height: calc(100vh - 70px);
+        overflow-y: auto;
+        background: var(--bar);
+        border: 1px solid #47574f;
+        border-radius: 12px;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+      }
+      .menu.right {
+        left: auto;
+        right: 0;
+        width: min(320px, calc(100vw - 32px));
+      }
+      .menu.open {
+        display: grid;
+        gap: 10px;
+      }
+      .menu h3 {
+        margin: 4px 0 -2px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        color: var(--bar-muted);
+      }
+      .note {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--bar-muted);
+      }
+      #layoutBtn b {
+        font-weight: 600;
+        color: #fff;
+      }
+
+      .styles {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .style {
+        display: grid;
+        justify-items: center;
+        gap: 3px;
+        padding: 12px 6px 10px;
+        background: transparent;
+        color: var(--bar-text);
+        border: 1px solid #3f4f48;
+        border-radius: 12px;
+        text-align: center;
+      }
+      .style:hover {
+        background: #2e3d38;
+        border-color: #56685f;
+      }
+      .style svg {
+        width: 64px;
+        height: 42px;
+        margin-bottom: 5px;
+        display: block;
+      }
+      .style rect {
+        fill: #5f736b;
+        stroke: var(--bar);
+        stroke-width: 1.5;
+      }
+      .style b {
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+      .style small {
+        font-size: 11.5px;
+        line-height: 1.3;
+        color: var(--bar-muted);
+      }
+      .style[aria-checked="true"] {
+        border-color: var(--accent);
+        background: rgba(224, 165, 38, 0.12);
+      }
+      .style[aria-checked="true"] rect {
+        fill: var(--accent);
+      }
+
+      /* switches (used for every on/off option) */
+      .switch,
+      .opt {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 10px;
+        align-items: start;
+        cursor: pointer;
+      }
+      .switch {
+        align-items: center;
+        font-size: 13.5px;
+        color: var(--bar-text);
+      }
+      .opt {
+        padding: 7px 6px;
+        margin: 0 -6px;
+        border-radius: 8px;
+      }
+      .opt:hover {
+        background: #2e3d38;
+      }
+      .opt b {
+        display: block;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--bar-text);
+      }
+      .opt small {
+        display: block;
+        margin-top: 2px;
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--bar-muted);
+      }
+      .opt.off {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .switch input,
+      .opt input {
+        appearance: none;
+        -webkit-appearance: none;
+        margin: 1px 0 0;
+        flex: none;
+        cursor: inherit;
+        width: 34px;
+        height: 20px;
+        border-radius: 999px;
+        background: #47574f;
+        position: relative;
+        transition: background 0.15s;
+      }
+      .switch input::after,
+      .opt input::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.15s;
+      }
+      .switch input:checked,
+      .opt input:checked {
+        background: var(--accent);
+      }
+      .switch input:checked::after,
+      .opt input:checked::after {
+        transform: translateX(14px);
+      }
+      .row3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .row3 .btn {
+        justify-content: center;
+      }
+      .btn.danger:hover {
+        background: var(--danger);
+        border-color: var(--danger);
+      }
+
+      /* dialog */
+      dialog {
+        border: 0;
+        border-radius: 12px;
+        padding: 0;
+        width: min(460px, 92vw);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: rgba(20, 30, 26, 0.5);
+      }
+      .dlg {
+        padding: 20px;
+        display: grid;
+        gap: 12px;
+      }
+      .dlg h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .dlg label {
+        display: grid;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .dlg input[type="text"],
+      .dlg input[type="url"] {
+        padding: 9px 10px;
+        border: 1px solid #b8c5bf;
+        border-radius: 7px;
+        font: inherit;
+        font-weight: 400;
+        font-size: 14px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        border: 1px solid #b8c5bf;
+        background: #f3f5f4;
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 4px 11px;
+        font-size: 12.5px;
+      }
+      .chip:hover {
+        background: #e4eae7;
+      }
+      .hint {
+        margin: 0;
+        font-size: 12.5px;
+        color: #5b6d66;
+        line-height: 1.45;
+      }
+      .dlg .foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 4px;
+      }
+      .dlg .btn {
+        color: var(--ink);
+        border-color: #b8c5bf;
+      }
+      .dlg .btn:hover {
+        background: #e4eae7;
+      }
+      .dlg .btn.primary {
+        color: #2a2208;
+        border-color: var(--accent);
+      }
+
+      /* toast */
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        z-index: 200000;
+        background: var(--bar);
+        color: var(--bar-text);
+        border-radius: 8px;
+        padding: 9px 14px;
+        font-size: 13.5px;
+        display: none;
+        align-items: center;
+        gap: 12px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      }
+      #toast button {
+        background: none;
+        border: 0;
+        color: var(--accent);
+        font-weight: 600;
+        padding: 0;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .panel.anim {
+          transition: none;
+        }
+      }
+
+      /* ---------- zen mode ---------- */
+      body.zen .bar {
+        display: none;
+      }
+      body.zen .tb,
+      body.zen .h {
+        display: none;
+      }
+      body.zen:not(.zen-gaps) .panel {
+        border-radius: 0;
+        box-shadow: none;
+      }
+      body.zen:not(.zen-gaps) .body {
+        border-radius: 0;
+      }
+      body.zen.zen-gaps .body {
+        border-radius: var(--radius);
+      }
+      body.zen #zones {
+        display: none;
+      }
+
+      /* Keys pressed inside an embedded site never reach this page, so zen also has a
+     mouse exit: touching the top edge of the screen slides down an exit bar. */
+      #zenEdge,
+      #zenExit {
+        display: none;
+      }
+      body.zen #zenEdge {
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 5px;
+        z-index: 300000;
+      }
+      /* The zen bar is a notch hanging from the top edge: a small tab while collapsed that
+     opens out into the controls. Its "ears" curve into the edge like a laptop notch. */
+      body.zen #zenExit {
+        --ear: 12px;
+        display: block;
+        position: fixed;
+        top: 0;
+        left: 50%;
+        z-index: 300001;
+        transform: translateX(-50%);
+        padding: 0 var(--ear);
+        color: var(--bar-text);
+        font-size: 13px;
+        clip-path: inset(
+          0 calc(50% - 34px) calc(100% - 7px) calc(50% - 34px) round 0 0 7px 7px
+        );
+        transition: clip-path 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      body.zen #zenExit.show {
+        clip-path: inset(0 0 -20px 0 round 0 0 0 0);
+      }
+      #zenExit::before,
+      #zenExit::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        width: var(--ear);
+        height: var(--ear);
+      }
+      #zenExit::before {
+        left: 0;
+        background: radial-gradient(
+          circle at 0 100%,
+          transparent calc(var(--ear) - 0.5px),
+          var(--bar) var(--ear)
+        );
+      }
+      #zenExit::after {
+        right: 0;
+        background: radial-gradient(
+          circle at 100% 100%,
+          transparent calc(var(--ear) - 0.5px),
+          var(--bar) var(--ear)
+        );
+      }
+      .notch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 9px 10px 18px;
+        background: var(--bar);
+        border-radius: 0 0 20px 20px;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      }
+      .notch span {
+        font-weight: 600;
+        letter-spacing: 0.2px;
+        margin-right: 4px;
+        white-space: nowrap;
+      }
+      #zenExit button {
+        border: 0;
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--accent);
+        color: #2a2208;
+      }
+      #zenExit button:hover {
+        background: #ecb537;
+      }
+      #zenExit button.ghost {
+        background: transparent;
+        color: var(--bar-text);
+        border: 1px solid #47574f;
+        font-weight: 500;
+      }
+      #zenExit button.ghost:hover {
+        background: #33443e;
+      }
+      #zenExit button.ghost[aria-pressed="true"] {
+        background: #f0d38a;
+        border-color: #f0d38a;
+        color: #2a2208;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        body.zen #zenExit {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">Deskboard</div>
+      <div class="tools">
+        <button class="btn primary" id="add">+ Add site</button>
+        <div class="menu-wrap">
+          <button
+            class="btn"
+            id="layoutBtn"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="layoutMenu"
+          >
+            Layout: <b id="layoutName">Free-form</b> ▾
+          </button>
+          <div class="menu" id="layoutMenu" aria-label="Layouts">
+            <div
+              class="styles"
+              id="styleGrid"
+              role="radiogroup"
+              aria-label="Arrange windows"
+            ></div>
+            <p class="note">Tip: drag a window onto another to swap them.</p>
+          </div>
+        </div>
+        <span class="spacer"></span>
+        <button class="btn" id="zen" title="Hide everything but your windows">
+          Zen mode
+        </button>
+        <button
+          class="btn fsBtn"
+          aria-pressed="false"
+          title="Fill the whole screen, hiding the browser's tabs and address bar"
+        >
+          Full screen
+        </button>
+        <div class="menu-wrap">
+          <button
+            class="btn"
+            id="optBtn"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="optMenu"
+          >
+            Options ▾
+          </button>
+          <div class="menu right" id="optMenu" aria-label="Options">
+            <h3>Windows</h3>
+            <label class="opt"
+              ><input type="checkbox" id="adjust" checked /><span
+                ><b>Auto-adjust neighbours</b
+                ><small
+                  >In a layout, resizing a window resizes the ones next to
+                  it.</small
+                ></span
+              ></label
+            >
+            <label class="opt"
+              ><input type="checkbox" id="snap" checked /><span
+                ><b>Snap to grid</b
+                ><small>Windows you move line up neatly.</small></span
+              ></label
+            >
+            <label class="opt"
+              ><input type="checkbox" id="lock" /><span
+                ><b>Lock windows</b
+                ><small>Stop windows being moved or resized.</small></span
+              ></label
+            >
+            <h3>Desk</h3>
+            <label class="opt"
+              ><input type="checkbox" id="grid" checked /><span
+                ><b>Show grid</b></span
+              ></label
+            >
+            <label class="opt" id="slotsLbl"
+              ><input type="checkbox" id="slots" checked /><span
+                ><b>Show layout slots</b
+                ><small id="slotsNote"
+                  >Dashed outlines of the current layout.</small
+                ></span
+              ></label
+            >
+            <h3>Setup</h3>
+            <div class="row3">
+              <button
+                class="btn"
+                id="export"
+                title="Save your windows and layout to a file"
+              >
+                Export</button
+              ><button
+                class="btn"
+                id="import"
+                title="Load windows from a saved file"
+              >
+                Import</button
+              ><button
+                class="btn danger"
+                id="reset"
+                title="Go back to the default six windows"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="file" accept="application/json" hidden />
+      </div>
+    </header>
+
+    <main id="ws"><div id="zones" aria-hidden="true"></div></main>
+
+    <dialog id="dlg">
+      <form method="dialog" class="dlg" id="form">
+        <h2 id="dlgTitle">Add site</h2>
+        <div class="chips" id="chips" aria-label="Quick picks"></div>
+        <label
+          >Name
+          <input
+            type="text"
+            id="fTitle"
+            placeholder="e.g. Pomodoro"
+            autocomplete="off"
+          />
+        </label>
+        <label
+          >Address
+          <input
+            type="text"
+            id="fUrl"
+            placeholder="https://example.com"
+            autocomplete="off"
+            required
+          />
+        </label>
+        <p class="hint">
+          Some sites refuse to be shown inside another page. If a panel stays
+          blank or shows an error, use the ↗ button in its title bar to open it
+          in a tab instead. Spotify links are converted to the embeddable player
+          automatically.
+        </p>
+        <div class="foot">
+          <button type="button" class="btn" id="cancel">Cancel</button>
+          <button type="submit" class="btn primary" id="save">Add panel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="zenEdge" aria-hidden="true"></div>
+    <div id="zenExit">
+      <div class="notch">
+        <span>Zen mode</span>
+        <button
+          class="ghost"
+          id="zenGaps"
+          aria-pressed="false"
+          title="Keep the space between windows"
+        >
+          Gaps
+        </button>
+        <button class="ghost fsBtn" aria-pressed="false">Full screen</button>
+        <button id="zenOff">Exit zen</button>
+      </div>
+    </div>
+
+    <div id="toast" role="status">
+      <span id="toastMsg"></span><button id="toastUndo">Undo</button>
+    </div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const STORE = "deskboard.v1";
+        const GRID = 10,
+          MIN_W = 220,
+          MIN_H = 140,
+          GAP = 10;
+
+        const PRESETS = [
+          { title: "Pomodoro", url: "https://pomofocus.io" },
+          { title: "Flip clock", url: "https://flipclock.madebyosama.com" },
+          {
+            title: "Spotify",
+            url: "https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ",
+          },
+          { title: "Excalidraw", url: "https://excalidraw.com" },
+          { title: "Tweek", url: "https://tweek.so" },
+        ];
+        // five presets + one empty slot you can fill with anything
+        const DEFAULT_SITES = [...PRESETS, { title: "Your site", url: "" }];
+
+        const ws = document.getElementById("ws");
+        const $ = (id) => document.getElementById(id);
+        const snapEl = $("snap"),
+          gridEl = $("grid"),
+          slotsEl = $("slots"),
+          adjustEl = $("adjust"),
+          lockEl = $("lock");
+
+        const ICONS = {
+          reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+          open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+          edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+          max: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
+          span: '<path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/>',
+          close: '<path d="M6 6l12 12M18 6L6 18"/>',
+        };
+        const icon = (k) =>
+          `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+
+        let panels = []; // {id,title,url,x,y,w,h,z,max,prev}
+        let zTop = 1;
+        let locked = false;
+        let zen = false;
+        let zenGaps = false; // keep the space between windows in zen
+        let uid = 0;
+        let lastRemoved = null;
+        let layout = "free"; // current style: grid, columns, rows, focus, masonry or free
+        let zones = []; // that layout's cells, kept as slots panels can be dropped into
+
+        /* ---------- helpers ---------- */
+        const snapv = (v) =>
+          snapEl.checked ? Math.round(v / GRID) * GRID : Math.round(v);
+        const newId = () => "p" + Date.now().toString(36) + uid++;
+
+        function normalizeUrl(raw) {
+          raw = (raw || "").trim();
+          if (!raw) return "";
+          if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+          try {
+            const u = new URL(raw);
+            if (
+              u.hostname === "open.spotify.com" &&
+              !u.pathname.startsWith("/embed")
+            ) {
+              u.pathname = "/embed" + u.pathname;
+            }
+            return u.toString();
+          } catch {
+            return null;
+          }
+        }
+        const hostOf = (u) => {
+          try {
+            return new URL(u).hostname;
+          } catch {
+            return "";
+          }
+        };
+
+        function save() {
+          try {
+            localStorage.setItem(
+              STORE,
+              JSON.stringify({
+                locked,
+                zen,
+                zenGaps,
+                layout,
+                zones,
+                snap: snapEl.checked,
+                grid: gridEl.checked,
+                slots: slotsEl.checked,
+                adjust: adjustEl.checked,
+                panels,
+              }),
+            );
+          } catch {}
+        }
+
+        /* ---------- layout ---------- */
+        // A layout is a list of cells [x, y, w, h] in fractions of the workspace.
+        const gridCells = (cols, rows) =>
+          Array.from({ length: cols * rows }, (_, i) => [
+            (i % cols) / cols,
+            Math.floor(i / cols) / rows,
+            1 / cols,
+            1 / rows,
+          ]);
+
+        // A short last row stretches so the grid never leaves a hole.
+        function gridIn(n, cols, [x0, y0, w0, h0] = [0, 0, 1, 1]) {
+          const rows = Math.ceil(n / cols),
+            out = [];
+          for (let r = 0; r < rows; r++) {
+            const k = r < rows - 1 ? cols : n - cols * (rows - 1);
+            for (let c = 0; c < k; c++)
+              out.push([
+                x0 + (w0 * c) / k,
+                y0 + (h0 * r) / rows,
+                w0 / k,
+                h0 / rows,
+              ]);
+          }
+          return out;
+        }
+        const autoCols = (n) =>
+          n <= 3 ? n : n <= 6 ? 3 : Math.ceil(Math.sqrt(n));
+
+        // Every style fits however many windows there are.
+        const STYLES = [
+          {
+            id: "grid",
+            name: "Grid",
+            desc: "Even tiles",
+            cells: (n) => gridIn(n, autoCols(n)),
+          },
+          {
+            id: "columns",
+            name: "Columns",
+            desc: "Side by side",
+            cells: (n) => gridIn(n, n),
+          },
+          {
+            id: "rows",
+            name: "Rows",
+            desc: "Stacked",
+            cells: (n) => gridIn(n, 1),
+          },
+          {
+            id: "focus",
+            name: "Focus",
+            desc: "One big, rest beside",
+            cells: (n) =>
+              n < 2
+                ? [[0, 0, 1, 1]]
+                : [
+                    [0, 0, 0.62, 1],
+                    ...gridIn(n - 1, n - 1 <= 3 ? 1 : 2, [0.62, 0, 0.38, 1]),
+                  ],
+          },
+          { id: "masonry", name: "Masonry", desc: "Staggered heights" },
+          { id: "free", name: "Free", desc: "Place them yourself" },
+        ];
+        // Layouts saved by earlier versions map onto the nearest style.
+        function styleOf(id) {
+          if (STYLES.some((x) => x.id === id)) return id;
+          if (/^masonry/.test(id)) return "masonry";
+          if (["2c", "3c", "4c"].includes(id)) return "columns";
+          if (id === "2r") return "rows";
+          if (["side", "focus", "l1r2", "l2r1", "t1b2"].includes(id))
+            return "focus";
+          if (["1", "2x2", "3x2"].includes(id) || /^custom-/.test(id))
+            return "grid";
+          return "free";
+        }
+
+        function applyStyle(id, animate = true) {
+          if (id === "free") {
+            layout = "free";
+            zones = [];
+            renderZones();
+            markLayout();
+            save();
+            return;
+          }
+          if (id === "masonry") {
+            masonry(MASONRY[0], animate);
+            return;
+          }
+          if (!panels.length) {
+            layout = id;
+            zones = [];
+            renderZones();
+            markLayout();
+            save();
+            return;
+          }
+          applyLayout(
+            STYLES.find((x) => x.id === id).cells(panels.length),
+            id,
+            animate,
+          );
+        }
+        // Adding or closing a window re-fits the current style.
+        const refit = () => {
+          if (layout !== "free") applyStyle(layout);
+        };
+
+        function animateEl(el) {
+          el.classList.add("anim");
+          setTimeout(() => el.classList.remove("anim"), 300);
+        }
+
+        // Put panels into the cells in order. Missing cells get an empty "paste a link" panel,
+        // spare empty panels are dropped, and spare panels with content float on top.
+        // Pixel rect of a layout cell in the current workspace.
+        function cellRect([fx, fy, fw, fh]) {
+          const W = ws.clientWidth,
+            H = ws.clientHeight;
+          return {
+            x: Math.round(GAP + fx * (W - GAP)),
+            y: Math.round(GAP + fy * (H - GAP)),
+            w: Math.max(MIN_W, Math.round(fw * (W - GAP) - GAP)),
+            h: Math.max(MIN_H, Math.round(fh * (H - GAP) - GAP)),
+          };
+        }
+
+        const zonesEl = $("zones");
+        function renderZones() {
+          zonesEl.innerHTML = zones
+            .map((c) => {
+              const r = cellRect(c);
+              return `<div class="zone" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`;
+            })
+            .join("");
+        }
+
+        function applyLayout(cells, id, animate = true) {
+          // The first-load / Reset tidy-up isn't a chosen style, so it leaves no slots.
+          zones = id === "free" ? [] : cells;
+          renderZones();
+          const need = cells.length;
+          for (let i = panels.length - 1; i >= 0 && panels.length > need; i--) {
+            if (!panels[i].url) {
+              elOf(panels[i].id).remove();
+              panels.splice(i, 1);
+            }
+          }
+          while (panels.length < need) {
+            const p = clean({ title: "Your site", url: "" });
+            p.z = ++zTop;
+            panels.push(p);
+            build(p);
+          }
+          const W = ws.clientWidth,
+            H = ws.clientHeight;
+          panels.forEach((p, i) => {
+            p.max = false;
+            if (i < need) {
+              Object.assign(p, cellRect(cells[i]));
+            } else {
+              const k = i - need;
+              p.w = Math.min(520, W - 40);
+              p.h = Math.min(420, H - 40);
+              p.x = Math.max(0, Math.round((W - p.w) / 2 + k * 30));
+              p.y = Math.max(0, Math.round((H - p.h) / 2 + k * 30));
+              p.z = ++zTop;
+            }
+            if (animate) animateEl(elOf(p.id));
+            apply(p);
+          });
+          layout = id;
+          markLayout();
+          syncEmpty();
+          save();
+          const extra = panels.length - need;
+          if (extra > 0)
+            toast(
+              `${extra} panel${extra > 1 ? "s don’t" : " doesn’t"} fit this layout and ${extra > 1 ? "are" : "is"} floating on top.`,
+            );
+        }
+
+        // Masonry: equal-width columns, each panel dropped into the shortest column and
+        // keeping its size relative to the others, then every column stretched to fill.
+        // "rows" variants do the same sideways: equal-height rows of varying widths.
+        const MASONRY = [{ id: "masonry", name: "Masonry" }];
+        // Used when panels are all the same size (e.g. straight after a grid), which would otherwise just give another grid.
+        const STAGGER = [1.4, 0.7, 1.1, 1.2, 0.8, 0.9];
+
+        // Masonry packing where a panel may span several columns. Each panel goes where the
+        // columns under it are lowest; shorter columns stretch their trailing panels (or a
+        // wide panel that ends them) to meet it, so the result has no gaps. Sizes are in
+        // arbitrary height units; `total` is the tallest column.
+        function packMasonry(weights, spans, cols) {
+          const colH = Array(cols).fill(0),
+            colItems = Array.from({ length: cols }, () => []),
+            items = [];
+          const trailing = (k) => {
+            // single-column panels at the bottom of column k
+            const run = [];
+            for (
+              let j = colItems[k].length - 1;
+              j >= 0 && items[colItems[k][j]].s === 1;
+              j--
+            )
+              run.unshift(colItems[k][j]);
+            return run;
+          };
+          const lastWide = (k) => {
+            // a wide panel ending column k that also ends all its other columns
+            const last = colItems[k].at(-1);
+            if (last === undefined) return null;
+            const L = items[last];
+            for (let j = L.c; j < L.c + L.s; j++)
+              if (colItems[j].at(-1) !== last) return null;
+            return L;
+          };
+          const canRaise = (k, to) =>
+            colH[k] >= to - 1e-9 || trailing(k).length > 0 || !!lastWide(k);
+          const raiseCol = (k, to) => {
+            if (colH[k] >= to - 1e-9) return;
+            const run = trailing(k);
+            if (run.length) {
+              const start = items[run[0]].top,
+                f = (to - start) / (colH[k] - start);
+              run.forEach((i) => {
+                const it = items[i];
+                it.top = start + (it.top - start) * f;
+                it.h *= f;
+              });
+              colH[k] = to;
+            } else {
+              const L = lastWide(k);
+              L.h = to - L.top;
+              for (let j = L.c; j < L.c + L.s; j++) colH[j] = to;
+            }
+          };
+          const place = (i, s) => {
+            let best = null;
+            for (let c = 0; c + s <= cols; c++) {
+              let top = 0;
+              for (let k = c; k < c + s; k++) top = Math.max(top, colH[k]);
+              let ok = true;
+              for (let k = c; k < c + s && ok; k++) ok = canRaise(k, top);
+              if (ok && (!best || top < best.top - 1e-9)) best = { c, top };
+            }
+            if (!best) return false;
+            for (let k = best.c; k < best.c + s; k++) raiseCol(k, best.top);
+            items[i] = { c: best.c, s, top: best.top, h: weights[i] };
+            for (let k = best.c; k < best.c + s; k++) {
+              colH[k] = best.top + weights[i];
+              colItems[k].push(i);
+            }
+            return true;
+          };
+          // A wide panel that can't sit anywhere yet waits for later panels; if it never can, it narrows.
+          const pending = [];
+          weights.forEach((_, i) => {
+            if (!place(i, spans[i])) {
+              pending.push(i);
+              return;
+            }
+            for (let j = 0; j < pending.length; ) {
+              if (place(pending[j], spans[pending[j]])) {
+                pending.splice(j, 1);
+                j = 0;
+              } else j++;
+            }
+          });
+          pending.forEach((i) => {
+            let s = spans[i];
+            while (!place(i, s)) s--;
+          });
+          const total = Math.max(...colH),
+            gaps = [];
+          for (let k = 0; k < cols; k++) {
+            if (colH[k] >= total - 1e-9) continue;
+            if (canRaise(k, total)) raiseCol(k, total);
+            else {
+              gaps.push({ c: k, s: 1, top: colH[k], h: total - colH[k] });
+              colH[k] = total;
+            }
+          }
+          // A gap left at the bottom of a column (e.g. under a wide panel with too few panels below it)
+          // is covered by widening the panels beside it, when they start level with the gap.
+          const covers = (it, k) => k >= it.c && k < it.c + it.s;
+          const open = new Set(gaps.map((g) => g.c)); // columns whose gap isn't covered yet
+          const widen = (gap) =>
+            [gap.c - 1, gap.c + 1].some((j) => {
+              if (j < 0 || j >= cols || open.has(j)) return false;
+              const run = items.filter(
+                (it) => covers(it, j) && it.top >= gap.top - 1e-9,
+              );
+              if (!run.some((it) => Math.abs(it.top - gap.top) < 1e-9))
+                return false;
+              run.forEach((it) => {
+                if (j > gap.c) it.c--;
+                it.s++;
+              });
+              open.delete(gap.c);
+              return true;
+            });
+          let holes = gaps,
+            before;
+          do {
+            before = holes.length;
+            holes = holes.filter((g) => !widen(g));
+          } while (holes.length && holes.length < before);
+          return { items, holes, total };
+        }
+
+        // Cells for each panel, then one per gap the packing couldn't fill (those get an empty panel).
+        // `min` is the smallest share a panel may get along its column (so it stays above MIN_W/MIN_H).
+        function masonryCells(weights, spans, cols, rows, min = 0) {
+          const w = weights.slice();
+          let out;
+          for (let tries = 0; tries < 8; tries++) {
+            out = packMasonry(w, spans, cols);
+            const small = out.items
+              .map((it, i) => (it.h / out.total < min ? i : -1))
+              .filter((i) => i >= 0);
+            if (!small.length) break;
+            small.forEach((i) => {
+              w[i] = Math.max(w[i], min * out.total * 1.15);
+            });
+          }
+          const cell = ({ c, s, top, h }) =>
+            rows
+              ? [top / out.total, c / cols, h / out.total, s / cols]
+              : [c / cols, top / out.total, s / cols, h / out.total];
+          return [...out.items, ...out.holes].map(cell);
+        }
+
+        const masonryCols = (m) =>
+          m.cols ||
+          (panels.length <= 2
+            ? panels.length
+            : Math.max(
+                2,
+                Math.min(
+                  Math.ceil(panels.length / 2),
+                  Math.round(ws.clientWidth / 420),
+                ),
+              ));
+
+        function masonry(m, animate = true) {
+          const cols = masonryCols(m);
+          const n = Math.max(panels.length, cols); // fixed-column variants get an empty panel per missing column
+          if (!n) return;
+          const sizes = panels.map((p) => (m.rows ? p.w : p.h));
+          const avg = sizes.reduce((a, b) => a + b, 0) / (sizes.length || 1);
+          const even =
+            !sizes.length || Math.max(...sizes) / Math.min(...sizes) < 1.15;
+          const weights = Array.from({ length: n }, (_, i) =>
+            even || i >= sizes.length
+              ? STAGGER[i % STAGGER.length]
+              : sizes[i] / avg,
+          );
+          const spans = Array.from({ length: n }, (_, i) =>
+            Math.min(cols, i < panels.length ? panels[i].span || 1 : 1),
+          );
+          const min = m.rows
+            ? (MIN_W + GAP) / (ws.clientWidth - GAP)
+            : (MIN_H + GAP) / (ws.clientHeight - GAP);
+          applyLayout(
+            masonryCells(weights, spans, cols, m.rows, min),
+            m.id,
+            animate,
+          );
+        }
+
+        // Title-bar button: widen a panel across 1, 2 … all columns (rows for row variants).
+        function cycleSpan(p) {
+          const m = MASONRY.find((x) => x.id === layout);
+          if (!m) return;
+          const cols = masonryCols(m);
+          p.span = (p.span || 1) >= cols ? 1 : (p.span || 1) + 1;
+          masonry(m, true);
+          toast(
+            `“${p.title || hostOf(p.url) || "Panel"}” now spans ${p.span} of ${cols} ${m.rows ? "rows" : "columns"}.`,
+          );
+        }
+        // In masonry a panel's span follows the slot it sits in.
+        function spanFromCell(cell) {
+          const m = MASONRY.find((x) => x.id === layout);
+          if (!m) return 1;
+          const cols = masonryCols(m);
+          return Math.min(
+            cols,
+            Math.max(1, Math.round((m.rows ? cell[3] : cell[2]) * cols)),
+          );
+        }
+
+        function tile(animate = true) {
+          const n = panels.length;
+          if (!n) return;
+          applyLayout(gridIn(n, autoCols(n)), "free", animate);
+        }
+
+        const elOf = (id) => ws.querySelector(`[data-id="${id}"]`);
+
+        function apply(p) {
+          const el = elOf(p.id);
+          if (!el) return;
+          if (p.max) {
+            p.x = 0;
+            p.y = 0;
+            p.w = ws.clientWidth;
+            p.h = ws.clientHeight;
+          }
+          let { x, y, w, h } = p;
+          if (zen && !zenGaps && !p.max) {
+            // Zen closes the gaps: grow each panel into the gutters around it (a pixel of
+            // overlap hides rounding) and out to the workspace edge. Stored positions are untouched.
+            const W = ws.clientWidth,
+              H = ws.clientHeight,
+              g = GAP / 2 + 1;
+            let l = x - g,
+              t = y - g,
+              r = x + w + g,
+              b = y + h + g;
+            if (l <= GAP) l = 0;
+            if (t <= GAP) t = 0;
+            if (r >= W - GAP) r = W;
+            if (b >= H - GAP) b = H;
+            x = l;
+            y = t;
+            w = r - l;
+            h = b - t;
+          }
+          el.style.left = x + "px";
+          el.style.top = y + "px";
+          el.style.width = w + "px";
+          el.style.height = h + "px";
+          el.style.zIndex = p.z;
+          el.classList.toggle("max", !!p.max);
+        }
+
+        function raise(p) {
+          p.z = ++zTop;
+          ws.querySelectorAll(".panel").forEach((e) =>
+            e.classList.toggle("active", e.dataset.id === p.id),
+          );
+          elOf(p.id).style.zIndex = p.z;
+        }
+
+        /* ---------- panel DOM ---------- */
+        function build(p) {
+          const el = document.createElement("section");
+          el.className = "panel";
+          el.dataset.id = p.id;
+          el.innerHTML = `
+      <div class="tb">
+        <span class="grip" aria-hidden="true" title="Drag to move. Drop on another panel to swap them; hold Shift to place freely.">⋮⋮</span>
+        <span class="ttl"></span>
+        <div class="acts">
+          <button class="ib" data-a="reload" title="Reload" aria-label="Reload">${icon("reload")}</button>
+          <button class="ib" data-a="open" title="Open in new tab" aria-label="Open in new tab">${icon("open")}</button>
+          <button class="ib" data-a="edit" title="Edit name and address" aria-label="Edit">${icon("edit")}</button>
+          <button class="ib" data-a="span" title="Span more columns (click to cycle)" aria-label="Span more columns">${icon("span")}</button>
+          <button class="ib" data-a="max" title="Maximize / restore" aria-label="Maximize or restore">${icon("max")}</button>
+          <button class="ib x" data-a="close" title="Remove panel" aria-label="Remove panel">${icon("close")}</button>
+        </div>
+      </div>
+      <div class="body"></div>
+      ${["n", "s", "e", "w", "ne", "nw", "se", "sw"].map((d) => `<i class="h" data-d="${d}"></i>`).join("")}`;
+          ws.appendChild(el);
+          fill(p);
+          apply(p);
+
+          const tb = el.querySelector(".tb");
+          tb.addEventListener("pointerdown", (e) => startDrag(e, p, tb));
+          tb.addEventListener("dblclick", (e) => {
+            if (!e.target.closest("button")) toggleMax(p);
+          });
+          el.addEventListener("pointerdown", () => raise(p), true);
+          el.querySelectorAll(".h").forEach((h) =>
+            h.addEventListener("pointerdown", (e) => startResize(e, p, h)),
+          );
+          el.querySelector(".acts").addEventListener("click", (e) => {
+            const b = e.target.closest("button");
+            if (!b) return;
+            ({
+              reload: () => reload(p),
+              open: () => p.url && window.open(p.url, "_blank", "noopener"),
+              edit: () => openDialog(p),
+              span: () => cycleSpan(p),
+              max: () => toggleMax(p),
+              close: () => remove(p),
+            })[b.dataset.a]();
+          });
+          return el;
+        }
+
+        function fill(p) {
+          const el = elOf(p.id);
+          el.querySelector(".ttl").textContent =
+            p.title || hostOf(p.url) || "New panel";
+          const body = el.querySelector(".body");
+          body.innerHTML = "";
+          if (!p.url) {
+            const slot = document.createElement("div");
+            slot.className = "slot";
+            slot.innerHTML = `<p>Paste a link to show it here.</p>
+        <div class="row"><input type="text" placeholder="https://…" aria-label="Website address"><button class="btn">Embed</button></div>`;
+            const input = slot.querySelector("input");
+            const go = () => {
+              const u = normalizeUrl(input.value);
+              if (!u) {
+                input.focus();
+                return;
+              }
+              p.url = u;
+              if (!p.title || p.title === "Your site") p.title = hostOf(u);
+              fill(p);
+              save();
+            };
+            slot.querySelector("button").onclick = go;
+            input.addEventListener("keydown", (e) => {
+              if (e.key === "Enter") go();
+            });
+            body.appendChild(slot);
+            return;
+          }
+          const loading = document.createElement("div");
+          loading.className = "loading";
+          loading.textContent = "Loading " + hostOf(p.url) + "…";
+          const f = document.createElement("iframe");
+          f.src = p.url;
+          f.title = p.title || hostOf(p.url);
+          f.setAttribute(
+            "allow",
+            "autoplay; clipboard-read; clipboard-write; encrypted-media; fullscreen; picture-in-picture; storage-access",
+          );
+          f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+          body.append(loading, f);
+        }
+
+        function reload(p) {
+          const f = elOf(p.id).querySelector("iframe");
+          if (f) f.src = p.url;
+        }
+
+        function toggleMax(p) {
+          if (p.max) {
+            Object.assign(p, p.prev || {});
+            p.max = false;
+          } else {
+            p.prev = { x: p.x, y: p.y, w: p.w, h: p.h };
+            p.max = true;
+          }
+          const el = elOf(p.id);
+          animateEl(el);
+          raise(p);
+          apply(p);
+          save();
+        }
+
+        function remove(p) {
+          const el = elOf(p.id);
+          lastRemoved = { p: { ...p }, index: panels.indexOf(p) };
+          panels = panels.filter((x) => x !== p);
+          el.remove();
+          syncEmpty();
+          refit();
+          save();
+          toast(`Removed “${p.title || hostOf(p.url) || "panel"}”`, () => {
+            const r = lastRemoved;
+            if (!r) return;
+            panels.splice(r.index, 0, r.p);
+            build(r.p);
+            raise(r.p);
+            syncEmpty();
+            refit();
+            save();
+          });
+        }
+
+        function syncEmpty() {
+          ws.classList.toggle("empty", panels.length === 0);
+        }
+
+        /* ---------- drag ---------- */
+        // True when a panel sits in a slot (allowing for rounding after window resizes).
+        const sameRect = (a, b) =>
+          Math.abs(a.x - b.x) <= 6 &&
+          Math.abs(a.y - b.y) <= 6 &&
+          Math.abs(a.w - b.w) <= 6 &&
+          Math.abs(a.h - b.h) <= 6;
+
+        // Topmost panel under a workspace point, ignoring `skip` and maximized panels.
+        const panelAt = (x, y, skip) =>
+          panels
+            .filter(
+              (q) =>
+                q !== skip &&
+                !q.max &&
+                x >= q.x &&
+                x <= q.x + q.w &&
+                y >= q.y &&
+                y <= q.y + q.h,
+            )
+            .sort((a, b) => b.z - a.z)[0] || null;
+
+        function swap(p, t, from) {
+          const to = { x: t.x, y: t.y, w: t.w, h: t.h };
+          Object.assign(t, from);
+          Object.assign(p, to);
+          const i = panels.indexOf(p),
+            j = panels.indexOf(t);
+          [panels[i], panels[j]] = [panels[j], panels[i]]; // so re-applying a layout keeps the new order
+          if (layout.startsWith("masonry")) [p.span, t.span] = [t.span, p.span];
+          [p, t].forEach((q) => {
+            animateEl(elOf(q.id));
+            apply(q);
+          });
+        }
+
+        function startDrag(e, p, handle) {
+          if (locked || p.max || e.button > 0 || e.target.closest("button"))
+            return;
+          e.preventDefault();
+          const sx = e.clientX,
+            sy = e.clientY,
+            ox = p.x,
+            oy = p.y,
+            from = { x: p.x, y: p.y, w: p.w, h: p.h };
+          const wsBox = ws.getBoundingClientRect(),
+            el = elOf(p.id);
+          let target = null,
+            slot = null;
+          const setTarget = (t) => {
+            if (t === target) return;
+            if (target) elOf(target.id).classList.remove("swap-target");
+            target = t;
+            if (t) elOf(t.id).classList.add("swap-target");
+          };
+          // With layout slots, show them all above the other panels while dragging.
+          const slots = zones.map(cellRect),
+            slotEls = [...zonesEl.children];
+          const occupant = (r) =>
+            panels.find((q) => q !== p && !q.max && sameRect(q, r)) || null;
+          const setSlot = (i) => {
+            if (i === slot) return;
+            if (slot !== null) slotEls[slot].classList.remove("hot");
+            slot = i;
+            if (i !== null) {
+              slotEls[i].classList.add("hot");
+              slotEls[i].dataset.label = occupant(slots[i])
+                ? "Swap"
+                : "Drop here";
+            }
+          };
+          if (slots.length) {
+            zonesEl.classList.add("active");
+            zonesEl.style.zIndex = zTop + 1;
+            el.style.zIndex = zTop + 2;
+          }
+          ws.classList.add("busy");
+          handle.setPointerCapture(e.pointerId);
+          const move = (ev) => {
+            const W = ws.clientWidth,
+              H = ws.clientHeight;
+            p.x = snapv(
+              Math.min(Math.max(ox + ev.clientX - sx, 80 - p.w), W - 80),
+            );
+            p.y = snapv(Math.min(Math.max(oy + ev.clientY - sy, 0), H - 34));
+            apply(p);
+            if (slots.length) el.style.zIndex = zTop + 2;
+            const px = ev.clientX - wsBox.left,
+              py = ev.clientY - wsBox.top;
+            const i = ev.shiftKey
+              ? -1
+              : slots.findIndex(
+                  (r) =>
+                    px >= r.x &&
+                    px <= r.x + r.w &&
+                    py >= r.y &&
+                    py <= r.y + r.h,
+                );
+            setSlot(i < 0 ? null : i);
+            setTarget(i >= 0 || ev.shiftKey ? null : panelAt(px, py, p));
+            el.classList.toggle("swapping", slot !== null || !!target);
+          };
+          const up = (ev) => {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", up);
+            handle.removeEventListener("pointercancel", up);
+            const drop = ev.type === "pointerup";
+            const t = drop ? target : null,
+              s = drop ? slot : null;
+            setTarget(null);
+            setSlot(null);
+            el.classList.remove("swapping");
+            zonesEl.classList.remove("active");
+            zonesEl.style.zIndex = "";
+            if (s !== null) {
+              const occ = occupant(slots[s]);
+              if (occ) swap(p, occ, from);
+              else {
+                Object.assign(p, slots[s]);
+                p.span = spanFromCell(zones[s]);
+                animateEl(el);
+              }
+            } else if (t) swap(p, t, from);
+            apply(p);
+            ws.classList.remove("busy");
+            save();
+          };
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", up);
+          handle.addEventListener("pointercancel", up);
+        }
+
+        /* ---------- resize ---------- */
+        // With Auto-adjust on, a chosen layout's edges are shared dividers. Dragging one moves the
+        // whole divider: every slot that ends or starts on that line and is connected along it to
+        // this panel (a full column boundary, the boundary below a wide panel, or just a neighbour).
+        function linkedResize(e, p, handle) {
+          if (!adjustEl.checked || !zones.length) return false;
+          const pi = zones.findIndex((c) => sameRect(p, cellRect(c)));
+          if (pi < 0) return false;
+          const occ = zones.map((c) => {
+            const r = cellRect(c);
+            return panels.find((q) => !q.max && sameRect(q, r)) || null;
+          });
+          const base = zones.map((c) => c.slice());
+          const W = ws.clientWidth - GAP,
+            H = ws.clientHeight - GAP,
+            EPS = 1e-4;
+
+          // axis 0: a vertical line (x), axis 1: a horizontal line (y). far: the panel's right/bottom edge.
+          const divider = (axis, far) => {
+            const o = 1 - axis;
+            const st = (c) => c[axis],
+              en = (c) => c[axis] + c[axis + 2];
+            const line = far ? en(base[pi]) : st(base[pi]);
+            const before = new Set(),
+              after = new Set();
+            (far ? before : after).add(pi);
+            let lo = base[pi][o],
+              hi = base[pi][o] + base[pi][o + 2],
+              grew = true;
+            while (grew) {
+              grew = false;
+              base.forEach((c, i) => {
+                if (before.has(i) || after.has(i)) return;
+                const ends = Math.abs(en(c) - line) < EPS,
+                  starts = Math.abs(st(c) - line) < EPS;
+                if (
+                  (!ends && !starts) ||
+                  c[o] + c[o + 2] < lo - EPS ||
+                  c[o] > hi + EPS
+                )
+                  return;
+                (ends ? before : after).add(i);
+                lo = Math.min(lo, c[o]);
+                hi = Math.max(hi, c[o] + c[o + 2]);
+                grew = true;
+              });
+            }
+            if (!before.size || !after.size) return null;
+            const min = axis ? (MIN_H + GAP) / H : (MIN_W + GAP) / W;
+            const lower = Math.min(
+              line,
+              Math.max(...[...before].map((i) => st(base[i]))) + min,
+            );
+            const upper = Math.max(
+              line,
+              Math.min(...[...after].map((i) => en(base[i]))) - min,
+            );
+            return {
+              axis,
+              line,
+              before: [...before],
+              after: [...after],
+              lower,
+              upper,
+            };
+          };
+          const d = handle.dataset.d;
+          const dividers = [
+            d.includes("e")
+              ? divider(0, true)
+              : d.includes("w")
+                ? divider(0, false)
+                : null,
+            d.includes("s")
+              ? divider(1, true)
+              : d.includes("n")
+                ? divider(1, false)
+                : null,
+          ].filter(Boolean);
+
+          e.preventDefault();
+          e.stopPropagation();
+          raise(p);
+          const sx = e.clientX,
+            sy = e.clientY;
+          ws.classList.add("busy");
+          handle.setPointerCapture(e.pointerId);
+          const move = (ev) => {
+            const m = base.map((c) => c.slice());
+            dividers.forEach(({ axis, line, before, after, lower, upper }) => {
+              const delta = axis
+                ? (ev.clientY - sy) / H
+                : (ev.clientX - sx) / W;
+              const edge = Math.min(upper, Math.max(lower, line + delta));
+              before.forEach((i) => {
+                m[i][axis + 2] = edge - base[i][axis];
+              });
+              after.forEach((i) => {
+                m[i][axis + 2] = base[i][axis] + base[i][axis + 2] - edge;
+                m[i][axis] = edge;
+              });
+            });
+            zones = m;
+            zones.forEach((c, i) => {
+              if (occ[i]) {
+                Object.assign(occ[i], cellRect(c));
+                apply(occ[i]);
+              }
+            });
+          };
+          const up = () => {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", up);
+            handle.removeEventListener("pointercancel", up);
+            ws.classList.remove("busy");
+            renderZones();
+            save();
+          };
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", up);
+          handle.addEventListener("pointercancel", up);
+          return true;
+        }
+
+        function startResize(e, p, handle) {
+          if (locked || p.max || e.button > 0) return;
+          if (linkedResize(e, p, handle)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          raise(p);
+          const d = handle.dataset.d;
+          const sx = e.clientX,
+            sy = e.clientY,
+            o = { x: p.x, y: p.y, w: p.w, h: p.h };
+          ws.classList.add("busy");
+          handle.setPointerCapture(e.pointerId);
+          const move = (ev) => {
+            const dx = ev.clientX - sx,
+              dy = ev.clientY - sy;
+            let { x, y, w, h } = o;
+            if (d.includes("e")) w = Math.max(MIN_W, o.w + dx);
+            if (d.includes("s")) h = Math.max(MIN_H, o.h + dy);
+            if (d.includes("w")) {
+              w = Math.max(MIN_W, o.w - dx);
+              x = o.x + o.w - w;
+            }
+            if (d.includes("n")) {
+              h = Math.max(MIN_H, o.h - dy);
+              y = o.y + o.h - h;
+            }
+            if (snapEl.checked) {
+              if (d.includes("w")) {
+                x = snapv(x);
+                w = o.x + o.w - x;
+              } else {
+                w = snapv(w);
+              }
+              if (d.includes("n")) {
+                y = snapv(y);
+                h = o.y + o.h - y;
+              } else {
+                h = snapv(h);
+              }
+              w = Math.max(MIN_W, w);
+              h = Math.max(MIN_H, h);
+            }
+            Object.assign(p, { x, y: Math.max(0, y), w, h });
+            apply(p);
+          };
+          const up = () => {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", up);
+            handle.removeEventListener("pointercancel", up);
+            ws.classList.remove("busy");
+            save();
+          };
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", up);
+          handle.addEventListener("pointercancel", up);
+        }
+
+        /* ---------- dialog ---------- */
+        const dlg = $("dlg"),
+          fTitle = $("fTitle"),
+          fUrl = $("fUrl");
+        let editing = null;
+
+        $("chips").innerHTML = PRESETS.map(
+          (s, i) =>
+            `<button type="button" class="chip" data-i="${i}">${s.title}</button>`,
+        ).join("");
+        $("chips").addEventListener("click", (e) => {
+          const c = e.target.closest(".chip");
+          if (!c) return;
+          const s = PRESETS[+c.dataset.i];
+          fTitle.value = s.title;
+          fUrl.value = s.url;
+        });
+
+        function openDialog(p) {
+          editing = p || null;
+          $("dlgTitle").textContent = p ? "Edit panel" : "Add site";
+          $("save").textContent = p ? "Save changes" : "Add panel";
+          fTitle.value = p ? p.title : "";
+          fUrl.value = p ? p.url : "";
+          dlg.showModal();
+          fUrl.focus();
+        }
+        $("cancel").onclick = () => dlg.close();
+        $("form").addEventListener("submit", (e) => {
+          const url = normalizeUrl(fUrl.value);
+          if (url === null || url === "") {
+            e.preventDefault();
+            fUrl.setCustomValidity("Enter a valid address");
+            fUrl.reportValidity();
+            return;
+          }
+          fUrl.setCustomValidity("");
+          const title = fTitle.value.trim() || hostOf(url);
+          if (editing) {
+            const changed = editing.url !== url;
+            editing.title = title;
+            editing.url = url;
+            fill(editing);
+            if (!changed)
+              elOf(editing.id).querySelector(".ttl").textContent = title;
+          } else {
+            const W = ws.clientWidth,
+              H = ws.clientHeight;
+            const w = Math.min(520, W - 40),
+              h = Math.min(420, H - 40);
+            const off = (panels.length % 6) * 30;
+            const p = {
+              id: newId(),
+              title,
+              url,
+              x: snapv(40 + off),
+              y: snapv(30 + off),
+              w: snapv(w),
+              h: snapv(h),
+              z: ++zTop,
+            };
+            panels.push(p);
+            build(p);
+            raise(p);
+            syncEmpty();
+            refit();
+          }
+          save();
+        });
+        fUrl.addEventListener("input", () => fUrl.setCustomValidity(""));
+
+        /* ---------- toast ---------- */
+        let toastTimer;
+        function toast(msg, undo) {
+          $("toastMsg").textContent = msg;
+          const u = $("toastUndo");
+          u.style.display = undo ? "" : "none";
+          u.onclick = () => {
+            undo && undo();
+            hideToast();
+          };
+          $("toast").style.display = "flex";
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(hideToast, 6000);
+        }
+        function hideToast() {
+          $("toast").style.display = "none";
+        }
+
+        /* ---------- toolbar ---------- */
+        $("add").onclick = () => openDialog(null);
+
+        // ----- menus
+        const menu = $("layoutMenu"),
+          layoutBtn = $("layoutBtn"),
+          optMenu = $("optMenu"),
+          optBtn = $("optBtn");
+        const menus = [
+          [layoutBtn, menu],
+          [optBtn, optMenu],
+        ];
+        function openMenu(which) {
+          menus.forEach(([b, m]) => {
+            const o = m === which;
+            m.classList.toggle("open", o);
+            b.setAttribute("aria-expanded", String(o));
+          });
+        }
+        const closeMenus = () => openMenu(null);
+        menus.forEach(([b, m]) => {
+          b.onclick = () => {
+            openMenu(m.classList.contains("open") ? null : m);
+          };
+        });
+        document.addEventListener("pointerdown", (e) => {
+          if (!e.target.closest(".menu-wrap")) closeMenus();
+        });
+        window.addEventListener("blur", closeMenus);
+        window.addEventListener("keydown", (e) => {
+          const open = menus.find(([, m]) => m.classList.contains("open"));
+          if (e.key === "Escape" && open) {
+            closeMenus();
+            open[0].focus();
+          }
+        });
+
+        // ----- layout menu
+        const thumb = (cells) =>
+          `<svg viewBox="0 0 60 40" aria-hidden="true">${cells
+            .map(
+              ([x, y, w, h]) =>
+                `<rect x="${x * 60 + 1.5}" y="${y * 40 + 1.5}" width="${w * 60 - 3}" height="${h * 40 - 3}" rx="2"/>`,
+            )
+            .join("")}</svg>`;
+        const styleThumb = (st) =>
+          st.id === "masonry"
+            ? masonryCells([1.4, 0.7, 1.1, 1.2, 0.8], Array(5).fill(1), 3)
+            : st.id === "free"
+              ? [
+                  [0.04, 0.1, 0.5, 0.58],
+                  [0.4, 0.32, 0.56, 0.6],
+                ]
+              : st.cells(5);
+        $("styleGrid").innerHTML = STYLES.map(
+          (st) =>
+            `<button class="style" role="radio" aria-checked="false" data-l="${st.id}">${thumb(styleThumb(st))}<b>${st.name}</b><small>${st.desc}</small></button>`,
+        ).join("");
+
+        // Slot outlines can be hidden for regular layouts; masonry always shows them.
+        // They still appear while dragging either way, so dropping into slots keeps working.
+        function syncSlots() {
+          const masonryOn = layout.startsWith("masonry");
+          zonesEl.classList.toggle("hide-idle", !slotsEl.checked && !masonryOn);
+          slotsEl.disabled = masonryOn;
+          $("slotsLbl").classList.toggle("off", masonryOn);
+          $("slotsNote").textContent = masonryOn
+            ? "Always shown for masonry layouts."
+            : "Dashed outlines of the current layout.";
+        }
+
+        function markLayout() {
+          syncSlots();
+          ws.classList.toggle("masonry", layout.startsWith("masonry"));
+          ws.classList.toggle("masonry-rows", layout.startsWith("masonry-r"));
+          ws.querySelectorAll('.ib[data-a="span"]').forEach((b) => {
+            b.title =
+              b.ariaLabel = `Span more ${layout.startsWith("masonry-r") ? "rows" : "columns"} (click to cycle)`;
+          });
+          menu
+            .querySelectorAll("[data-l]")
+            .forEach((b) =>
+              b.setAttribute("aria-checked", String(b.dataset.l === layout)),
+            );
+          $("layoutName").textContent = STYLES.find(
+            (x) => x.id === layout,
+          ).name;
+        }
+        menu.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-l]");
+          if (!b) return;
+          applyStyle(b.dataset.l);
+          closeMenus();
+        });
+        snapEl.onchange = save;
+        gridEl.onchange = () => {
+          ws.classList.toggle("grid", gridEl.checked);
+          save();
+        };
+        slotsEl.onchange = () => {
+          syncSlots();
+          save();
+        };
+        adjustEl.onchange = save;
+        function setLocked(v) {
+          locked = v;
+          lockEl.checked = v;
+          optBtn.textContent = v ? "Options · Locked ▾" : "Options ▾";
+          ws.classList.toggle("locked", v);
+          save();
+        }
+        lockEl.onchange = () => setLocked(lockEl.checked);
+
+        const zenExit = $("zenExit");
+        let zenHide;
+        function showZenExit(ms) {
+          zenExit.classList.add("show");
+          clearTimeout(zenHide);
+          if (ms)
+            zenHide = setTimeout(() => zenExit.classList.remove("show"), ms);
+        }
+        function setZen(v, announce) {
+          zen = v;
+          document.body.classList.toggle("zen", v);
+          panels.forEach(apply);
+          if (!v) {
+            clearTimeout(zenHide);
+            zenExit.classList.remove("show");
+          } else if (announce) {
+            showZenExit(3500);
+            toast(
+              "Zen mode. To exit, move the mouse to the top edge of the screen or press Esc.",
+            );
+          }
+          save();
+        }
+        $("zen").onclick = () => setZen(!zen, true);
+        $("zenOff").onclick = () => setZen(false);
+
+        function setZenGaps(v) {
+          zenGaps = v;
+          document.body.classList.toggle("zen-gaps", v);
+          $("zenGaps").setAttribute("aria-pressed", String(v));
+          panels.forEach(apply);
+          save();
+        }
+        $("zenGaps").onclick = () => setZenGaps(!zenGaps);
+
+        // Browser full screen (hides tabs and the address bar). It can't be restored on reload:
+        // browsers only allow it in response to a click.
+        const fsEl = () =>
+          document.fullscreenElement || document.webkitFullscreenElement;
+        function toggleFullscreen() {
+          const root = document.documentElement;
+          const req = root.requestFullscreen || root.webkitRequestFullscreen;
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          try {
+            const r = fsEl() ? exit.call(document) : req.call(root);
+            if (r && r.catch)
+              r.catch(() => toast("Full screen isn’t available here."));
+          } catch {
+            toast("Full screen isn’t available here.");
+          }
+        }
+        const syncFullscreen = () =>
+          document.querySelectorAll(".fsBtn").forEach((b) => {
+            b.textContent = fsEl() ? "Exit full screen" : "Full screen";
+            b.setAttribute("aria-pressed", String(!!fsEl()));
+          });
+        document.querySelectorAll(".fsBtn").forEach((b) => {
+          b.onclick = toggleFullscreen;
+        });
+        document.addEventListener("fullscreenchange", syncFullscreen);
+        document.addEventListener("webkitfullscreenchange", syncFullscreen);
+        // Esc only reaches this page when focus isn't inside an embedded site.
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && zen) setZen(false);
+        });
+        const reveal = () => {
+          // Take focus back from the embedded site so Esc works again too.
+          if (
+            document.activeElement &&
+            document.activeElement.tagName === "IFRAME"
+          )
+            document.activeElement.blur();
+          showZenExit(2500);
+        };
+        $("zenEdge").addEventListener("pointerenter", reveal);
+        $("zenEdge").addEventListener("pointerdown", reveal);
+        zenExit.addEventListener("pointerenter", () => {
+          reveal();
+          clearTimeout(zenHide);
+        });
+        zenExit.addEventListener("pointerleave", () => showZenExit(1200));
+
+        $("export").onclick = () => {
+          const blob = new Blob([JSON.stringify({ panels }, null, 2)], {
+            type: "application/json",
+          });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "deskboard-layout.json";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        };
+        $("import").onclick = () => $("file").click();
+        $("file").onchange = async (e) => {
+          const f = e.target.files[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const data = JSON.parse(await f.text());
+            if (!Array.isArray(data.panels)) throw new Error();
+            load(data.panels.map(clean));
+            zones = [];
+            layout = "free";
+            renderZones();
+            markLayout();
+            save();
+            toast("Layout imported");
+          } catch {
+            toast("That file isn’t a Deskboard layout.");
+          }
+        };
+        $("reset").onclick = () => {
+          if (
+            !confirm(
+              "Reset to the default six panels? Your current layout will be replaced.",
+            )
+          )
+            return;
+          load(DEFAULT_SITES.map((s) => clean({ ...s })));
+          tile(false);
+          save();
+        };
+
+        function clean(p) {
+          return {
+            id: p.id || newId(),
+            title: String(p.title || ""),
+            url: p.url ? normalizeUrl(p.url) || "" : "",
+            x: +p.x || 0,
+            y: +p.y || 0,
+            w: Math.max(MIN_W, +p.w || 400),
+            h: Math.max(MIN_H, +p.h || 300),
+            z: +p.z || 1,
+            max: false,
+            span: Math.max(1, Math.round(+p.span) || 1),
+          };
+        }
+
+        function load(list) {
+          ws.querySelectorAll(".panel").forEach((e) => e.remove());
+          panels = list;
+          zTop = Math.max(1, ...panels.map((p) => p.z));
+          panels.forEach(build);
+          syncEmpty();
+        }
+
+        // Any workspace resize (window resize, or the bar hiding/showing in zen mode)
+        // should rescale panels to fill the new space instead of leaving them stranded.
+        let wsW = ws.clientWidth,
+          wsH = ws.clientHeight;
+        new ResizeObserver(() => {
+          const w = ws.clientWidth,
+            h = ws.clientHeight;
+          const rx = wsW ? w / wsW : 1,
+            ry = wsH ? h / wsH : 1;
+          if (rx !== 1 || ry !== 1) {
+            panels.forEach((p) => {
+              if (!p.max) {
+                p.x = Math.round(p.x * rx);
+                p.y = Math.round(p.y * ry);
+                p.w = Math.max(MIN_W, Math.round(p.w * rx));
+                p.h = Math.max(MIN_H, Math.round(p.h * ry));
+              }
+              apply(p);
+            });
+            renderZones();
+            save();
+          }
+          wsW = w;
+          wsH = h;
+        }).observe(ws);
+
+        // Clicking inside an iframe doesn't bubble to the page, but it does blur the window.
+        window.addEventListener("blur", () =>
+          setTimeout(() => {
+            const a = document.activeElement;
+            if (a && a.tagName === "IFRAME") {
+              const id = a.closest(".panel")?.dataset.id;
+              const p = panels.find((x) => x.id === id);
+              if (p) raise(p);
+            }
+          }, 0),
+        );
+
+        /* ---------- boot ---------- */
+        let saved = null;
+        try {
+          saved = JSON.parse(localStorage.getItem(STORE));
+        } catch {}
+        if (saved && Array.isArray(saved.panels)) {
+          snapEl.checked = saved.snap !== false;
+          gridEl.checked = saved.grid !== false;
+          if (typeof saved.layout === "string") layout = styleOf(saved.layout);
+          slotsEl.checked = saved.slots !== false;
+          adjustEl.checked = saved.adjust !== false;
+          if (Array.isArray(saved.zones) && layout !== "free")
+            zones = saved.zones.filter(
+              (c) =>
+                Array.isArray(c) && c.length === 4 && c.every(Number.isFinite),
+            );
+          load(saved.panels.map(clean));
+          setLocked(!!saved.locked);
+          setZenGaps(!!saved.zenGaps);
+          setZen(!!saved.zen);
+        } else {
+          load(DEFAULT_SITES.map((s) => clean({ ...s })));
+          tile(false);
+        }
+        ws.classList.toggle("grid", gridEl.checked);
+        renderZones();
+        markLayout();
+      })();
+    </script>
+  </body>
+</html>
